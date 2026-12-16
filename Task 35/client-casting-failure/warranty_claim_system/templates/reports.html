@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Weekly Failure Report | PumpGuard{% endblock %}
+{% block page_title %}Automated Weekly Casting Failure Report{% endblock %}
+{% block page_subtitle %}Week-over-week comparison, outlet failure analysis, cost estimation, and PDF/CSV export{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Reporting Period &amp; Exports</h3>
+      <p class="card-subtitle">Active Window: <strong>{{ report.reporting_week }}</strong> (vs. Previous Window: {{ report.previous_week }})</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="{{ url_for('download_report_pdf', start_date=report.start_date, end_date=report.end_date) }}"
+         class="btn btn-primary btn-sm" id="downloadPdfBtn">Download Weekly PDF</a>
+      <a href="{{ url_for('download_report_csv', start_date=report.start_date, end_date=report.end_date) }}"
+         class="btn btn-secondary btn-sm" id="downloadCsvBtn">Export Range CSV</a>
+      <a href="{{ url_for('download_report_csv', scope='all') }}"
+         class="btn btn-secondary btn-sm">Export Full Dataset CSV</a>
+    </div>
+  </div>
+
+  <form method="GET" action="{{ url_for('reports_view') }}" style="display:flex; gap:12px; align-items:end; flex-wrap:wrap;">
+    <div class="form-group" style="min-width:180px;">
+      <label class="field-label" for="start_date">Start Date</label>
+      <input type="date" id="start_date" name="start_date" value="{{ report.start_date }}" required />
+    </div>
+    <div class="form-group" style="min-width:180px;">
+      <label class="field-label" for="end_date">End Date</label>
+      <input type="date" id="end_date" name="end_date" value="{{ report.end_date }}" required />
+    </div>
+    <button type="submit" class="btn btn-primary">Apply Date Range</button>
+    <a href="{{ url_for('reports_view') }}" class="btn btn-secondary">Latest 7-Day Week</a>
+  </form>
+</div>
+
+{% if report.data_composition.synthetic_count > 0 %}
+<div class="alert alert-warning" style="margin-bottom:18px;">
+  <strong>Data Source Label:</strong> {{ report.data_composition.synthetic_count }} of {{ report.total_claims_received }} record(s)
+  in this reporting window are <strong>SYNTHETIC DEMONSTRATION DATA</strong>; {{ report.data_composition.live_count }} are live submissions.
+</div>
+{% endif %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">1-2. Claims in Reporting Week</div>
+    <div class="kpi-value">{{ report.total_claims_received }}</div>
+    <div class="kpi-note">New valid casting failures: {{ report.new_casting_failures }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">4. Previous Week Comparison</div>
+    <div class="kpi-value">
+      {% set d = report.comparison.count_delta %}
+      {{ '+' if d > 0 else '' }}{{ d }} ({{ '+' if report.comparison.pct_change > 0 else '' }}{{ report.comparison.pct_change }}%)
+    </div>
+    <div class="kpi-note">Previous window: {{ report.comparison.previous_count }} claim(s)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">10. Weekly Est. Warranty Cost</div>
+    <div class="kpi-value">&#8377;{{ "{:,.0f}".format(report.cost_estimation.weekly_estimated_cost_inr) }}</div>
+    <div class="kpi-note">Prev window: &#8377;{{ "{:,.0f}".format(report.comparison.previous_cost_inr) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Avg Claim Cost / Run-Rate</div>
+    <div class="kpi-value">&#8377;{{ "{:,.0f}".format(report.cost_estimation.avg_cost_per_claim_inr) }}</div>
+    <div class="kpi-note">Baseline monthly avg: &#8377;66,666.67</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">5. Failure Location Analysis</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Location</th><th class="text-right">Count</th><th class="text-right">Share</th><th class="text-right">Est. Cost</th></tr></thead>
+        <tbody>
+          {% for item in report.location_analysis %}
+          <tr>
+            <td>{{ item.label }}</td>
+            <td class="text-right"><strong>{{ item.count }}</strong></td>
+            <td class="text-right">{{ item.share_pct }}%</td>
+            <td class="text-right">&#8377;{{ "{:,.0f}".format(item.cost_inr) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);">No claims in selected date range.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">6. Pump Model-Wise Analysis</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Pump Model</th><th class="text-right">Count</th><th class="text-right">Share</th><th class="text-right">Est. Cost</th></tr></thead>
+        <tbody>
+          {% for item in report.model_analysis %}
+          <tr>
+            <td><strong>{{ item.label }}</strong></td>
+            <td class="text-right">{{ item.count }}</td>
+            <td class="text-right">{{ item.share_pct }}%</td>
+            <td class="text-right">&#8377;{{ "{:,.0f}".format(item.cost_inr) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);">No claims in selected date range.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">7. Dealer-Wise Analysis</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Dealer</th><th class="text-right">Count</th><th class="text-right">Share</th><th class="text-right">Est. Cost</th></tr></thead>
+        <tbody>
+          {% for item in report.dealer_analysis %}
+          <tr>
+            <td>{{ item.label }}</td>
+            <td class="text-right">{{ item.count }}</td>
+            <td class="text-right">{{ item.share_pct }}%</td>
+            <td class="text-right">&#8377;{{ "{:,.0f}".format(item.cost_inr) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);">No claims in selected date range.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">9. Failure Severity Breakdown</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Severity</th><th class="text-right">Count</th><th class="text-right">Share</th><th class="text-right">Est. Cost</th></tr></thead>
+        <tbody>
+          {% for item in report.severity_analysis %}
+          <tr>
+            <td><span class="badge badge-{{ item.label|lower }}">{{ item.label }}</span></td>
+            <td class="text-right">{{ item.count }}</td>
+            <td class="text-right">{{ item.share_pct }}%</td>
+            <td class="text-right">&#8377;{{ "{:,.0f}".format(item.cost_inr) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="color:var(--text-muted);">No claims in selected date range.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">8. Serial Number Details (Reporting Window)</h3>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Claim ID</th>
+          <th>Serial Number</th>
+          <th>Model</th>
+          <th>Mfg Date</th>
+          <th>Failure Date</th>
+          <th>Duration</th>
+          <th>Failure Location</th>
+          <th>Severity</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in report.serial_details %}
+        <tr>
+          <td class="mono"><a href="{{ url_for('claim_detail', claim_id=s.claim_id) }}">{{ s.claim_id }}</a></td>
+          <td class="mono">{{ s.serial_number }}</td>
+          <td>{{ s.pump_model }}</td>
+          <td>{{ s.manufacturing_date }}</td>
+          <td>{{ s.failure_date }}</td>
+          <td>{{ s.operating_duration }}</td>
+          <td>{{ s.failure_location }}</td>
+          <td><span class="badge badge-{{ s.failure_severity|lower }}">{{ s.failure_severity }}</span></td>
+          <td><span class="badge status-{{ s.status|lower|replace(' ', '-') }}">{{ s.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="color:var(--text-muted);">No serial number failures in the selected date range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">11. Frequently Observed Failure Patterns</h3></div>
+    <ul style="margin:0; padding-left:18px; color:var(--text-secondary);">
+      {% for pat in report.observed_patterns %}
+      <li style="margin-bottom:8px;">{{ pat }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">12. Recommended Investigation Priorities</h3></div>
+    <div style="color:var(--text-secondary);">
+      {% for prio in report.investigation_priorities %}
+      <p style="margin:0 0 8px;">{{ prio }}</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

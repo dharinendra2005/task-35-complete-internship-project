@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Overview | Smart Warranty Claim &amp; Casting Failure System{% endblock %}
+{% block page_title %}Warranty &amp; Casting Failure Portal{% endblock %}
+{% block page_subtitle %}Smart Warranty Claim Management and Weekly Casting Failure Analysis for Pump Manufacturers{% endblock %}
+
+{% block content %}
+<section class="hero-card">
+  <div>
+    <h2 class="hero-title">Smart Warranty Claim &amp; Weekly Casting Failure Analysis</h2>
+    <p class="hero-desc">
+      Built for a Coimbatore pump manufacturer experiencing impeller housing outlet cracks after 6&ndash;10 months
+      of field operation. Captures dealer claims with serial numbers and damage photographs, tracks claim status,
+      and generates weekly failure reports without modifying existing casting patterns or machining fixtures prematurely.
+    </p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a href="{{ url_for('submit_claim') }}" class="btn btn-primary">Submit Dealer Warranty Claim</a>
+      <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Open Factory Admin Dashboard</a>
+      <a href="{{ url_for('reports_view') }}" class="btn btn-secondary">Generate Weekly Failure Report</a>
+    </div>
+  </div>
+  <div style="background:rgba(255,255,255,0.1); padding:16px 18px; border-radius:10px; min-width:250px;">
+    <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:#93c5fd; font-weight:700;">Problem Baseline</div>
+    <div style="font-size:22px; font-weight:800; margin:4px 0;">&#8377;8,00,000 / year</div>
+    <div style="font-size:13px; color:#e2e8f0;">Approx. <strong>&#8377;66,666.67 / month</strong> warranty burden</div>
+    <div style="font-size:11.5px; color:#cbd5e1; margin-top:6px;">Target: 70% reduction (&#8377;2,40,000/yr) &amp; 12-month crack-free field trial</div>
+  </div>
+</section>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Warranty Claims (DB)</div>
+    <div class="kpi-value">{{ metrics.kpis.total_claims }}</div>
+    <div class="kpi-note">{{ metrics.kpis.synthetic_count }} synthetic demo &middot; {{ metrics.kpis.live_count }} live</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Reported Casting Failures</div>
+    <div class="kpi-value">{{ metrics.kpis.reported_casting_failures }}</div>
+    <div class="kpi-note">Avg service life: {{ metrics.kpis.avg_operating_months }} months</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Monthly Warranty Cost (DB)</div>
+    <div class="kpi-value">&#8377;{{ "{:,.2f}".format(metrics.kpis.monthly_warranty_cost_inr) }}</div>
+    <div class="kpi-note">Across {{ metrics.kpis.active_months }} active months</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending Inspection</div>
+    <div class="kpi-value">{{ metrics.kpis.pending_inspection }}</div>
+    <div class="kpi-note">Submitted, Under Review, Inspection Required</div>
+  </div>
+</div>
+
+<div class="grid-3">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">1. Dealer Claim Intake</h3>
+        <p class="card-subtitle">Simple portal for regional pump dealers</p>
+      </div>
+    </div>
+    <p style="color:var(--text-secondary); margin-top:0;">
+      Standardizes all 18 required claim details: serial number validation (<span class="mono">IH-YYYY-NNNN</span>),
+      auto-calculated operating months, and multi-photo damage previews before upload.
+    </p>
+    <a href="{{ url_for('submit_claim') }}" class="btn btn-primary btn-sm">Open Claim Form</a>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">2. Factory QA Dashboard</h3>
+        <p class="card-subtitle">Live database metrics &amp; failure trends</p>
+      </div>
+    </div>
+    <p style="color:var(--text-secondary); margin-top:0;">
+      Tracks failure locations, pump model failure rates, dealer patterns, monthly trends, severity distribution,
+      and serial number histories directly from SQLite.
+    </p>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm">View Dashboard</a>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">3. Weekly Failure Reporting</h3>
+        <p class="card-subtitle">Automated PDF &amp; CSV exports</p>
+      </div>
+    </div>
+    <p style="color:var(--text-secondary); margin-top:0;">
+      Compares current vs. previous week failures, highlights outlet-region clustering, estimates weekly cost impact,
+      and outputs formatted PDF and CSV reports.
+    </p>
+    <a href="{{ url_for('reports_view') }}" class="btn btn-primary btn-sm">Open Weekly Report</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Recent Warranty Claims</h3>
+      <p class="card-subtitle">Latest records stored in SQLite (synthetic demo records clearly badged)</p>
+    </div>
+    <a href="{{ url_for('claims_list') }}" class="btn btn-secondary btn-sm">View All Claims</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Claim ID</th>
+          <th>Source</th>
+          <th>Serial Number</th>
+          <th>Pump Model</th>
+          <th>Dealer</th>
+          <th>Failure Location</th>
+          <th>Failure Date</th>
+          <th>Duration</th>
+          <th>Severity</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in recent_claims %}
+        <tr>
+          <td class="mono"><strong>{{ c.claim_id }}</strong></td>
+          <td>
+            {% if c.is_synthetic %}
+              <span class="badge badge-synthetic">SYNTHETIC DEMO</span>
+            {% else %}
+              <span class="badge badge-live">LIVE</span>
+            {% endif %}
+          </td>
+          <td class="mono">{{ c.serial_number }}</td>
+          <td>{{ c.pump_model }}</td>
+          <td>{{ c.dealer_name }}</td>
+          <td>{{ c.failure_location }}</td>
+          <td>{{ c.failure_date }}</td>
+          <td>{{ c.operating_duration }}</td>
+          <td><span class="badge badge-{{ c.failure_severity|lower }}">{{ c.failure_severity }}</span></td>
+          <td><span class="badge status-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+          <td><a href="{{ url_for('claim_detail', claim_id=c.claim_id) }}" class="btn btn-secondary btn-sm">Inspect</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

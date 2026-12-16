@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Dealer Warranty Claim Form | PumpGuard{% endblock %}
+{% block page_title %}Dealer Warranty Claim Form{% endblock %}
+{% block page_subtitle %}Submit damaged impeller housing details, serial number, and inspection photographs{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">New Impeller Housing Warranty Claim</h3>
+      <p class="card-subtitle">Fields marked with <span class="req-star">*</span> are mandatory. Operating duration auto-calculates from installation and failure dates.</p>
+    </div>
+    <a href="{{ url_for('claims_list') }}" class="btn btn-secondary btn-sm">Search Existing Claims</a>
+  </div>
+
+  <form method="POST" action="{{ url_for('submit_claim') }}" enctype="multipart/form-data" id="claimForm" novalidate>
+    <div class="form-section-title">Section 1: Dealer Information</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="field-label" for="dealer_name">1. Dealer Name <span class="req-star">*</span></label>
+        <input type="text" id="dealer_name" name="dealer_name" placeholder="e.g., Kovai Agro &amp; Pumps"
+               value="{{ form_data.get('dealer_name', '') }}"
+               class="{{ 'input-error' if errors.get('dealer_name') else '' }}" required />
+        {% if errors.get('dealer_name') %}<div class="field-error">{{ errors.get('dealer_name') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="dealer_id">2. Dealer ID <span class="req-star">*</span></label>
+        <input type="text" id="dealer_id" name="dealer_id" placeholder="e.g., DLR-CBE-001"
+               value="{{ form_data.get('dealer_id', '') }}"
+               class="{{ 'input-error' if errors.get('dealer_id') else '' }}" required />
+        <div class="field-hint">3&ndash;20 uppercase letters, digits, or hyphens</div>
+        {% if errors.get('dealer_id') %}<div class="field-error">{{ errors.get('dealer_id') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="contact_number">3. Contact Number <span class="req-star">*</span></label>
+        <input type="tel" id="contact_number" name="contact_number" placeholder="e.g., 9842211001"
+               value="{{ form_data.get('contact_number', '') }}"
+               class="{{ 'input-error' if errors.get('contact_number') else '' }}" required />
+        {% if errors.get('contact_number') %}<div class="field-error">{{ errors.get('contact_number') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="email_address">4. Email Address <span class="req-star">*</span></label>
+        <input type="email" id="email_address" name="email_address" placeholder="e.g., service@dealer.example"
+               value="{{ form_data.get('email_address', '') }}"
+               class="{{ 'input-error' if errors.get('email_address') else '' }}" required />
+        {% if errors.get('email_address') %}<div class="field-error">{{ errors.get('email_address') }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-section-title">Section 2: Customer &amp; Pump Unit Identification</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="field-label" for="customer_name">5. Customer Name <span class="req-star">*</span></label>
+        <input type="text" id="customer_name" name="customer_name" placeholder="e.g., Pollachi Coconut Farms"
+               value="{{ form_data.get('customer_name', '') }}"
+               class="{{ 'input-error' if errors.get('customer_name') else '' }}" required />
+        {% if errors.get('customer_name') %}<div class="field-error">{{ errors.get('customer_name') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="customer_location">6. Customer Location <span class="req-star">*</span></label>
+        <input type="text" id="customer_location" name="customer_location" placeholder="e.g., Pollachi, Coimbatore"
+               value="{{ form_data.get('customer_location', '') }}"
+               class="{{ 'input-error' if errors.get('customer_location') else '' }}" required />
+        {% if errors.get('customer_location') %}<div class="field-error">{{ errors.get('customer_location') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="pump_model">7. Pump Model <span class="req-star">*</span></label>
+        <select id="pump_model" name="pump_model" class="{{ 'input-error' if errors.get('pump_model') else '' }}" required>
+          <option value="">-- Select Pump Model --</option>
+          {% for pm in pump_models %}
+            <option value="{{ pm.code }}" {% if form_data.get('pump_model') == pm.code %}selected{% endif %}>
+              {{ pm.code }} &mdash; {{ pm.name }}
+            </option>
+          {% endfor %}
+        </select>
+        {% if errors.get('pump_model') %}<div class="field-error">{{ errors.get('pump_model') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="serial_number">8. Impeller Housing Serial Number <span class="req-star">*</span></label>
+        <input type="text" id="serial_number" name="serial_number" placeholder="e.g., IH-2026-04182"
+               value="{{ form_data.get('serial_number', '') }}"
+               class="{{ 'input-error' if errors.get('serial_number') else '' }}" required />
+        <div class="field-hint">Format: <span class="mono">IH-YYYY-NNNN</span> (4 to 6 trailing digits)</div>
+        {% if errors.get('serial_number') %}<div class="field-error">{{ errors.get('serial_number') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="manufacturing_date">9. Manufacturing Date <span class="req-star">*</span></label>
+        <input type="date" id="manufacturing_date" name="manufacturing_date"
+               value="{{ form_data.get('manufacturing_date', '') }}"
+               class="{{ 'input-error' if errors.get('manufacturing_date') else '' }}" required />
+        {% if errors.get('manufacturing_date') %}<div class="field-error">{{ errors.get('manufacturing_date') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="installation_date">10. Installation Date <span class="req-star">*</span></label>
+        <input type="date" id="installation_date" name="installation_date"
+               value="{{ form_data.get('installation_date', '') }}"
+               class="{{ 'input-error' if errors.get('installation_date') else '' }}" required />
+        {% if errors.get('installation_date') %}<div class="field-error">{{ errors.get('installation_date') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="failure_date">11. Failure Date <span class="req-star">*</span></label>
+        <input type="date" id="failure_date" name="failure_date"
+               value="{{ form_data.get('failure_date', '') }}"
+               class="{{ 'input-error' if errors.get('failure_date') else '' }}" required />
+        {% if errors.get('failure_date') %}<div class="field-error">{{ errors.get('failure_date') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="operating_duration">12. Operating Duration (Months) <span class="req-star">*</span></label>
+        <input type="text" id="operating_duration" name="operating_duration" placeholder="Auto-calculated (e.g., 7.5 months)"
+               value="{{ form_data.get('operating_duration', '') }}"
+               class="{{ 'input-error' if errors.get('operating_duration') else '' }}" required />
+        <div class="field-hint">Auto-computed when Installation &amp; Failure dates are entered</div>
+        {% if errors.get('operating_duration') %}<div class="field-error">{{ errors.get('operating_duration') }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-section-title">Section 3: Casting Crack &amp; Operating Details</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="field-label" for="failure_location">13. Failure Location <span class="req-star">*</span></label>
+        <select id="failure_location" name="failure_location" class="{{ 'input-error' if errors.get('failure_location') else '' }}" required>
+          <option value="">-- Select Housing Region --</option>
+          {% for loc in failure_locations %}
+            <option value="{{ loc }}" {% if form_data.get('failure_location') == loc %}selected{% endif %}>{{ loc }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('failure_location') %}<div class="field-error">{{ errors.get('failure_location') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="operating_conditions">15. Operating Conditions <span class="req-star">*</span></label>
+        <select id="operating_conditions" name="operating_conditions" class="{{ 'input-error' if errors.get('operating_conditions') else '' }}" required>
+          <option value="">-- Select Operating Duty --</option>
+          {% for cond in operating_conditions %}
+            <option value="{{ cond }}" {% if form_data.get('operating_conditions') == cond %}selected{% endif %}>{{ cond }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('operating_conditions') %}<div class="field-error">{{ errors.get('operating_conditions') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="failure_severity">16. Failure Severity <span class="req-star">*</span></label>
+        <select id="failure_severity" name="failure_severity" class="{{ 'input-error' if errors.get('failure_severity') else '' }}" required>
+          <option value="">-- Select Severity --</option>
+          {% for sev in failure_severities %}
+            <option value="{{ sev }}" {% if form_data.get('failure_severity') == sev %}selected{% endif %}>{{ sev }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('failure_severity') %}<div class="field-error">{{ errors.get('failure_severity') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group full-width">
+        <label class="field-label" for="crack_description">14. Crack Description <span class="req-star">*</span></label>
+        <textarea id="crack_description" name="crack_description" rows="3"
+                  placeholder="Describe crack orientation, approximate length (mm), water leakage, and surrounding casting condition..."
+                  class="{{ 'input-error' if errors.get('crack_description') else '' }}" required>{{ form_data.get('crack_description', '') }}</textarea>
+        {% if errors.get('crack_description') %}<div class="field-error">{{ errors.get('crack_description') }}</div>{% endif %}
+      </div>
+
+      <div class="form-group full-width">
+        <label class="field-label" for="additional_comments">17. Additional Comments (Optional)</label>
+        <textarea id="additional_comments" name="additional_comments" rows="2"
+                  placeholder="Optional dealer remarks, pipe support notes, or customer downtime urgency...">{{ form_data.get('additional_comments', '') }}</textarea>
+      </div>
+    </div>
+
+    <div class="form-section-title">Section 4: Damaged Component Photographs</div>
+    <div class="form-group full-width">
+      <label class="field-label" for="photos">18. Upload Damaged Component Photographs <span class="req-star">*</span></label>
+      <div class="upload-box {{ 'input-error' if errors.get('photos') else '' }}" id="uploadDropzone">
+        <p style="margin:0 0 8px; font-weight:600;">Select or drag-and-drop 1 to 6 clear photos of the housing crack &amp; stamped serial number</p>
+        <p style="margin:0 0 12px; font-size:12px; color:var(--text-muted);">Accepted formats: PNG, JPG, JPEG, WEBP (max 5 MB per photo, 16 MB total)</p>
+        <input type="file" id="photos" name="photos" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
+        <div id="photoCountLabel" style="margin-top:10px; font-size:12.5px; font-weight:600; color:var(--accent-primary);">
+          No photographs selected yet.
+        </div>
+        <div id="photoPreviewGrid" class="preview-grid"></div>
+      </div>
+      {% if errors.get('photos') %}<div class="field-error">{{ errors.get('photos') }}</div>{% endif %}
+    </div>
+
+    <div style="margin-top:22px; display:flex; gap:12px; align-items:center;">
+      <button type="submit" class="btn btn-primary" id="submitClaimBtn">Submit Warranty Claim</button>
+      <button type="reset" class="btn btn-secondary" onclick="document.getElementById('photoPreviewGrid').innerHTML=''; document.getElementById('photoCountLabel').textContent='No photographs selected yet.';">Clear Form</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

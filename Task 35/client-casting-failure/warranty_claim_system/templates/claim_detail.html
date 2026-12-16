@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Claim {{ claim.claim_id }} | PumpGuard{% endblock %}
+{% block page_title %}Claim Inspection: {{ claim.claim_id }}{% endblock %}
+{% block page_subtitle %}Serial {{ claim.serial_number }} &middot; {{ claim.pump_model }} &middot; {{ claim.data_label }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+  <a href="{{ url_for('claims_list') }}" class="btn btn-secondary btn-sm">&larr; Back to Claims List</a>
+  <div>
+    {% if claim.is_synthetic %}
+      <span class="badge badge-synthetic">SYNTHETIC DEMONSTRATION DATA</span>
+    {% else %}
+      <span class="badge badge-live">LIVE SUBMISSION</span>
+    {% endif %}
+    <span class="badge status-{{ claim.status|lower|replace(' ', '-') }}">{{ claim.status }}</span>
+    <span class="badge badge-{{ claim.failure_severity|lower }}">{{ claim.failure_severity }} Severity</span>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Claim &amp; Failure Record (18 Fields)</h3>
+    </div>
+    <table class="data-table">
+      <tbody>
+        <tr><th>1. Dealer Name</th><td>{{ claim.dealer_name }}</td></tr>
+        <tr><th>2. Dealer ID</th><td class="mono">{{ claim.dealer_id }}</td></tr>
+        <tr><th>3. Contact Number</th><td>{{ claim.contact_number }}</td></tr>
+        <tr><th>4. Email Address</th><td>{{ claim.email_address }}</td></tr>
+        <tr><th>5. Customer Name</th><td>{{ claim.customer_name }}</td></tr>
+        <tr><th>6. Customer Location</th><td>{{ claim.customer_location }}</td></tr>
+        <tr><th>7. Pump Model</th><td><strong>{{ claim.pump_model }}</strong></td></tr>
+        <tr><th>8. Serial Number</th><td class="mono"><strong>{{ claim.serial_number }}</strong></td></tr>
+        <tr><th>9. Manufacturing Date</th><td>{{ claim.manufacturing_date }}</td></tr>
+        <tr><th>10. Installation Date</th><td>{{ claim.installation_date }}</td></tr>
+        <tr><th>11. Failure Date</th><td>{{ claim.failure_date }}</td></tr>
+        <tr><th>12. Operating Duration</th><td>{{ claim.operating_duration }}</td></tr>
+        <tr><th>13. Failure Location</th><td><strong>{{ claim.failure_location }}</strong></td></tr>
+        <tr><th>14. Crack Description</th><td>{{ claim.crack_description }}</td></tr>
+        <tr><th>15. Operating Conditions</th><td>{{ claim.operating_conditions }}</td></tr>
+        <tr><th>16. Failure Severity</th><td><span class="badge badge-{{ claim.failure_severity|lower }}">{{ claim.failure_severity }}</span></td></tr>
+        <tr><th>17. Additional Comments</th><td>{{ claim.additional_comments or 'None' }}</td></tr>
+        <tr><th>Estimated Cost</th><td><strong>&#8377;{{ "{:,.2f}".format(claim.estimated_cost_inr) }}</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Update Claim Status</h3>
+          <p class="card-subtitle">Factory QA workflow transition &amp; cost verification</p>
+        </div>
+      </div>
+      <form method="POST" action="{{ url_for('change_claim_status', claim_id=claim.claim_id) }}">
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="field-label" for="status">Workflow Status</label>
+          <select id="status" name="status" required>
+            {% for s in claim_statuses %}
+              <option value="{{ s }}" {% if claim.status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="field-label" for="estimated_cost_inr">Verified Cost Estimate (INR)</label>
+          <input type="number" step="0.01" min="0" id="estimated_cost_inr" name="estimated_cost_inr" value="{{ claim.estimated_cost_inr }}" />
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="field-label" for="changed_by">Reviewer Name / Role</label>
+          <input type="text" id="changed_by" name="changed_by" value="Factory QA Admin" required />
+        </div>
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="field-label" for="reviewer_notes">Inspection / Reviewer Notes</label>
+          <textarea id="reviewer_notes" name="reviewer_notes" rows="3" placeholder="Record NDT finding, casting batch note, or approval reason...">{{ claim.reviewer_notes }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" id="updateStatusBtn">Save Status Update</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">18. Damaged Component Photographs ({{ claim.photos|length }})</h3>
+      </div>
+      {% if claim.photos %}
+        <div class="preview-grid">
+          {% for p in claim.photos %}
+          <div class="preview-card">
+            <a href="{{ url_for('serve_upload', filename=p.stored_filename) }}" target="_blank">
+              <img src="{{ url_for('serve_upload', filename=p.stored_filename) }}" alt="{{ p.original_filename }}" />
+            </a>
+            <div class="preview-meta">{{ p.original_filename }} ({{ (p.file_size_bytes / 1024)|round(1) }} KB)</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--text-muted); margin:0;">
+          {% if claim.is_synthetic %}
+            No photographs attached (record seeded as SYNTHETIC DEMONSTRATION DATA).
+          {% else %}
+            No photographs attached.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Serial Number History (<span class="mono">{{ claim.serial_number }}</span>)</h3>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Claim ID</th>
+            <th>Failure Date</th>
+            <th>Location</th>
+            <th>Severity</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in claim.serial_history %}
+          <tr>
+            <td class="mono"><a href="{{ url_for('claim_detail', claim_id=s.claim_id) }}">{{ s.claim_id }}</a></td>
+            <td>{{ s.failure_date }}</td>
+            <td>{{ s.failure_location }}</td>
+            <td><span class="badge badge-{{ s.failure_severity|lower }}">{{ s.failure_severity }}</span></td>
+            <td><span class="badge status-{{ s.status|lower|replace(' ', '-') }}">{{ s.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Status Audit Trail</h3>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Transition</th>
+            <th>By</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in claim.status_history %}
+          <tr>
+            <td style="white-space:nowrap;">{{ h.changed_at }}</td>
+            <td>{{ h.old_status or 'New' }} &rarr; <strong>{{ h.new_status }}</strong></td>
+            <td>{{ h.changed_by }}</td>
+            <td>{{ h.notes }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

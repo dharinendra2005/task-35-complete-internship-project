@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% block title %}Factory Admin Dashboard | PumpGuard{% endblock %}
+{% block page_title %}Factory Admin Dashboard{% endblock %}
+{% block page_subtitle %}Live SQLite analytics across warranty claims, failure locations, models, dealers, and serial histories{% endblock %}
+
+{% block head_extra %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info" style="margin-bottom:18px;">
+  <strong>Database-Driven Analytics:</strong> All metrics, charts, and tables below are computed directly from SQLite
+  ({{ metrics.kpis.synthetic_count }} <strong>SYNTHETIC DEMONSTRATION DATA</strong> records + {{ metrics.kpis.live_count }} live portal submissions).
+  Problem benchmark: &#8377;8,00,000/year = &#8377;66,666.67/month.
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Warranty Claims</div>
+    <div class="kpi-value">{{ metrics.kpis.total_claims }}</div>
+    <div class="kpi-note">Cumulative recorded claims</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Reported Casting Failures</div>
+    <div class="kpi-value">{{ metrics.kpis.reported_casting_failures }}</div>
+    <div class="kpi-note">Excludes rejected claims</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Monthly Warranty Cost (DB)</div>
+    <div class="kpi-value">&#8377;{{ "{:,.2f}".format(metrics.kpis.monthly_warranty_cost_inr) }}</div>
+    <div class="kpi-note">Total &#8377;{{ "{:,.0f}".format(metrics.kpis.total_warranty_cost_inr) }} / {{ metrics.kpis.active_months }} mos</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Field Failure Rate</div>
+    <div class="kpi-value">{{ metrics.kpis.failure_rate_pct }}%</div>
+    <div class="kpi-note">{{ metrics.kpis.reported_casting_failures }} / {{ metrics.kpis.total_dispatched_units }} dispatched units</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending Inspection</div>
+    <div class="kpi-value">{{ metrics.kpis.pending_inspection }}</div>
+    <div class="kpi-note">Submitted / Under Review / Inspection Req.</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Avg Service Life to Crack</div>
+    <div class="kpi-value">{{ metrics.kpis.avg_operating_months }} mos</div>
+    <div class="kpi-note">Avg claim cost: &#8377;{{ "{:,.0f}".format(metrics.kpis.avg_cost_per_claim_inr) }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Monthly Failure Trends</h3>
+        <p class="card-subtitle">Failure count and monthly cost (INR) from database</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="monthlyTrendChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Most Frequently Reported Failure Locations</h3>
+        <p class="card-subtitle">Concentration across impeller housing regions</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="locationChart"></canvas></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Pump Model-Wise Failures</h3>
+        <p class="card-subtitle">Reported failures across pump models</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="modelChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Failure Severity Distribution</h3>
+        <p class="card-subtitle">Breakdown across Critical, High, Medium, and Low</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="severityChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Pump Model Performance &amp; Failure Rate</h3>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th class="text-right">Dispatched (Synth.)</th>
+          <th class="text-right">Failures</th>
+          <th class="text-right">Failure Rate</th>
+          <th class="text-right">Avg Months</th>
+          <th class="text-right">Total Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in metrics.model_failures %}
+        <tr>
+          <td><strong>{{ m.pump_model }}</strong> <span style="font-size:11.5px; color:var(--text-muted);">&mdash; {{ m.model_name }}</span></td>
+          <td class="text-right">{{ m.units_dispatched }}</td>
+          <td class="text-right"><strong>{{ m.failure_count }}</strong></td>
+          <td class="text-right">{{ m.failure_rate_pct }}%</td>
+          <td class="text-right">{{ m.avg_months }}</td>
+          <td class="text-right">&#8377;{{ "{:,.0f}".format(m.total_cost_inr) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Dealer-Wise Failure Breakdown</h3>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Dealer ID</th>
+          <th>Dealer Name</th>
+          <th class="text-right">Claims</th>
+          <th class="text-right">High / Critical</th>
+          <th class="text-right">Total Cost</th>
+          <th>Latest Failure Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in metrics.dealer_failures %}
+        <tr>
+          <td class="mono">{{ d.dealer_id }}</td>
+          <td>{{ d.dealer_name }}</td>
+          <td class="text-right"><strong>{{ d.failure_count }}</strong></td>
+          <td class="text-right">{{ d.high_critical_count }}</td>
+          <td class="text-right">&#8377;{{ "{:,.0f}".format(d.total_cost_inr) }}</td>
+          <td>{{ d.latest_failure_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Serial Number-Wise Claim History</h3>
+      <p class="card-subtitle">Tracks single and repeat claims per impeller housing serial number</p>
+    </div>
+    <a href="{{ url_for('claims_list') }}" class="btn btn-secondary btn-sm">Open Full Claims Table</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Serial Number</th>
+          <th>Pump Model</th>
+          <th class="text-right">Claim Count</th>
+          <th>Claim ID(s)</th>
+          <th>Installed</th>
+          <th>Latest Failure</th>
+          <th>Failure Location(s)</th>
+          <th>Latest Status</th>
+          <th class="text-right">Total Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in metrics.serial_history[:12] %}
+        <tr>
+          <td class="mono"><strong>{{ s.serial_number }}</strong></td>
+          <td>{{ s.pump_model }}</td>
+          <td class="text-right">
+            {% if s.claim_count > 1 %}
+              <span class="badge badge-critical">{{ s.claim_count }} (Repeat)</span>
+            {% else %}
+              {{ s.claim_count }}
+            {% endif %}
+          </td>
+          <td class="mono">{{ s.claim_ids }}</td>
+          <td>{{ s.installation_date }}</td>
+          <td>{{ s.latest_failure_date }}</td>
+          <td>{{ s.locations }}</td>
+          <td><span class="badge status-{{ s.latest_status|lower|replace(' ', '-') }}">{{ s.latest_status }}</span></td>
+          <td class="text-right">&#8377;{{ "{:,.0f}".format(s.total_cost_inr) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const metrics = {{ metrics | tojson }};
+  const gridColor = "rgba(148, 163, 184, 0.25)";
+
+  // 1. Monthly Trend Chart
+  const mLabels = metrics.monthly_trends.map(r => r.month);
+  const mCounts = metrics.monthly_trends.map(r => r.failure_count);
+  new Chart(document.getElementById("monthlyTrendChart"), {
+    type: "line",
+    data: {
+      labels: mLabels,
+      datasets: [{
+        label: "Monthly Reported Failures",
+        data: mCounts,
+        borderColor: "#1d4ed8",
+        backgroundColor: "rgba(29, 78, 216, 0.14)",
+        fill: true,
+        tension: 0.3,
+        pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: true } },
+      scales: {
+        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: gridColor } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // 2. Failure Locations Chart
+  const locLabels = metrics.failure_locations.map(r => r.failure_location);
+  const locCounts = metrics.failure_locations.map(r => r.cnt);
+  new Chart(document.getElementById("locationChart"), {
+    type: "bar",
+    data: {
+      labels: locLabels,
+      datasets: [{
+        label: "Claims Count",
+        data: locCounts,
+        backgroundColor: ["#1d4ed8", "#2563eb", "#3b82f6", "#64748b", "#94a3b8", "#cbd5e1"],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, ticks: { stepSize: 2 }, grid: { color: gridColor } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+
+  // 3. Pump Model Chart
+  const modelLabels = metrics.model_failures.map(r => r.pump_model);
+  const modelCounts = metrics.model_failures.map(r => r.failure_count);
+  new Chart(document.getElementById("modelChart"), {
+    type: "bar",
+    data: {
+      labels: modelLabels,
+      datasets: [{
+        label: "Reported Failures",
+        data: modelCounts,
+        backgroundColor: "#0f766e",
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: gridColor } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // 4. Severity Distribution Chart
+  const sevLabels = metrics.severity_distribution.map(r => r.severity);
+  const sevCounts = metrics.severity_distribution.map(r => r.count);
+  new Chart(document.getElementById("severityChart"), {
+    type: "doughnut",
+    data: {
+      labels: sevLabels,
+      datasets: [{
+        data: sevCounts,
+        backgroundColor: ["#dc2626", "#ea580c", "#d97706", "#0284c7"],
+        borderWidth: 2,
+        borderColor: "#ffffff"
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "right" } }
+    }
+  });
+})();
+</script>
+{% endblock %}

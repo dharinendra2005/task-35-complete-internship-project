@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Claim Submitted | {{ claim.claim_id }}{% endblock %}
+{% block page_title %}Warranty Claim Confirmation{% endblock %}
+{% block page_subtitle %}Unique Claim ID generated and stored in factory QA database{% endblock %}
+
+{% block content %}
+<div class="card" style="border-left: 5px solid var(--success);">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <span class="badge badge-live" style="margin-bottom:8px;">CLAIM RECORDED IN DATABASE</span>
+      <h2 style="margin:0 0 6px; font-size:22px;">Claim ID: <span class="mono">{{ claim.claim_id }}</span></h2>
+      <p style="margin:0; color:var(--text-secondary);">
+        Submitted by <strong>{{ claim.dealer_name }}</strong> ({{ claim.dealer_id }}) on {{ claim.created_at }}.
+        Save your Claim ID or Serial Number (<span class="mono">{{ claim.serial_number }}</span>) to track inspection status.
+      </p>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <a href="{{ url_for('claim_detail', claim_id=claim.claim_id) }}" class="btn btn-primary">Inspect Full Claim</a>
+      <a href="{{ url_for('submit_claim') }}" class="btn btn-secondary">Submit Another Claim</a>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Claim Summary</h3></div>
+    <table class="data-table">
+      <tbody>
+        <tr><th>Claim ID</th><td class="mono"><strong>{{ claim.claim_id }}</strong></td></tr>
+        <tr><th>Status</th><td><span class="badge status-{{ claim.status|lower|replace(' ', '-') }}">{{ claim.status }}</span></td></tr>
+        <tr><th>Customer</th><td>{{ claim.customer_name }} ({{ claim.customer_location }})</td></tr>
+        <tr><th>Pump Model</th><td>{{ claim.pump_model }}</td></tr>
+        <tr><th>Serial Number</th><td class="mono">{{ claim.serial_number }}</td></tr>
+        <tr><th>Failure Date</th><td>{{ claim.failure_date }} ({{ claim.operating_duration }})</td></tr>
+        <tr><th>Failure Location</th><td>{{ claim.failure_location }}</td></tr>
+        <tr><th>Severity</th><td><span class="badge badge-{{ claim.failure_severity|lower }}">{{ claim.failure_severity }}</span></td></tr>
+        <tr><th>Estimated Cost</th><td>&#8377;{{ "{:,.2f}".format(claim.estimated_cost_inr) }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Uploaded Damage Photographs ({{ claim.photos|length }})</h3></div>
+    {% if claim.photos %}
+      <div class="preview-grid">
+        {% for p in claim.photos %}
+        <div class="preview-card">
+          <img src="{{ url_for('serve_upload', filename=p.stored_filename) }}" alt="{{ p.original_filename }}" />
+          <div class="preview-meta">{{ p.original_filename }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p style="color:var(--text-muted);">No photographs attached.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Database & runtime uploads (auto-created on startup)
+*.db
+*.sqlite
+*.sqlite3
+**/warranty_claim_system/database/*.db
+**/warranty_claim_system/uploads/*
+!**/warranty_claim_system/uploads/.gitkeep
+
+# Keep sample weekly reports, ignore ad-hoc generated outputs
+**/reports/generated_reports/*.pdf
+**/reports/generated_reports/*.csv
+!**/reports/generated_reports/.gitkeep
+!**/reports/generated_reports/sample_weekly_failure_report.pdf
+!**/reports/generated_reports/sample_weekly_failure_export.csv
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+.env

@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Warranty Claim Management | PumpGuard{% endblock %}
+{% block page_title %}Warranty Claim Management &amp; Search{% endblock %}
+{% block page_subtitle %}Search by Serial Number or Claim ID, filter by date, severity, model, or workflow status{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Search &amp; Filter Claims</h3>
+      <p class="card-subtitle">Showing {{ claims|length }} matching record(s) from SQLite database</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a href="{{ url_for('download_report_csv', scope='all') }}" class="btn btn-secondary btn-sm">Export All CSV</a>
+      <a href="{{ url_for('submit_claim') }}" class="btn btn-primary btn-sm">+ Submit Claim</a>
+    </div>
+  </div>
+
+  <form method="GET" action="{{ url_for('claims_list') }}" class="filter-bar">
+    <div class="form-group">
+      <label class="field-label" for="q">Search Claim ID / Serial No. / Dealer</label>
+      <input type="text" id="q" name="q" placeholder="e.g., IH-2026-00319 or WC-2026-0025" value="{{ filters.query }}" />
+    </div>
+    <div class="form-group">
+      <label class="field-label" for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All Statuses</option>
+        {% for s in claim_statuses %}
+          <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="field-label" for="severity">Severity</label>
+      <select id="severity" name="severity">
+        <option value="">All Severities</option>
+        {% for sev in failure_severities %}
+          <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="field-label" for="start_date">Failure From</label>
+      <input type="date" id="start_date" name="start_date" value="{{ filters.start_date }}" />
+    </div>
+    <div class="form-group">
+      <label class="field-label" for="end_date">Failure To</label>
+      <input type="date" id="end_date" name="end_date" value="{{ filters.end_date }}" />
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('claims_list') }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Claim ID</th>
+          <th>Data Tag</th>
+          <th>Serial Number</th>
+          <th>Pump Model</th>
+          <th>Dealer</th>
+          <th>Customer Location</th>
+          <th>Failure Date</th>
+          <th>Duration</th>
+          <th>Failure Location</th>
+          <th>Severity</th>
+          <th>Status</th>
+          <th class="text-right">Est. Cost</th>
+          <th>Photos</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if claims %}
+          {% for c in claims %}
+          <tr>
+            <td class="mono"><strong>{{ c.claim_id }}</strong></td>
+            <td>
+              {% if c.is_synthetic %}
+                <span class="badge badge-synthetic">SYNTHETIC DEMO</span>
+              {% else %}
+                <span class="badge badge-live">LIVE</span>
+              {% endif %}
+            </td>
+            <td class="mono">{{ c.serial_number }}</td>
+            <td>{{ c.pump_model }}</td>
+            <td>{{ c.dealer_name }}</td>
+            <td>{{ c.customer_location }}</td>
+            <td>{{ c.failure_date }}</td>
+            <td>{{ c.operating_duration }}</td>
+            <td>{{ c.failure_location }}</td>
+            <td><span class="badge badge-{{ c.failure_severity|lower }}">{{ c.failure_severity }}</span></td>
+            <td><span class="badge status-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+            <td class="text-right">&#8377;{{ "{:,.0f}".format(c.estimated_cost_inr) }}</td>
+            <td>{{ c.photo_count }}</td>
+            <td><a href="{{ url_for('claim_detail', claim_id=c.claim_id) }}" class="btn btn-secondary btn-sm">Manage</a></td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="14" style="text-align:center; padding:24px; color:var(--text-muted);">
+              No warranty claims matched your current search or filter criteria.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
